@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 from pathlib import Path
 
 EXPECTED_C_URL = (
@@ -51,12 +52,47 @@ def validate(root: Path) -> None:
             "Swift bridging header does not import the in-repository C API adapter")
     require("#import <onnxruntime_c_api.h>" in bridge_source,
             "Objective-C++ adapter does not import the public ONNX Runtime C API header")
-    require("runWithInputs:" in bridge_header and "outputNames:" in bridge_header and "error:" in bridge_header,
-            "C API bridge run method must follow the NSError completion convention")
+
+    # NS_SWIFT_NAME is an attribute on the method declaration, so it must
+    # precede that declaration's terminating semicolon (not follow it as a
+    # standalone top-level token).
+    swift_name_declarations = (
+        (
+            r"initWithFloatData:[\s\S]*?error:\(NSError \* _Nullable \* _Nullable\)error\s+"
+            r"NS_SWIFT_NAME\(init\(floatData:shape:\)\);",
+            "Float tensor initializer has a detached or invalid Swift name",
+        ),
+        (
+            r"initWithInt64Data:[\s\S]*?error:\(NSError \* _Nullable \* _Nullable\)error\s+"
+            r"NS_SWIFT_NAME\(init\(int64Data:shape:\)\);",
+            "Int64 tensor initializer has a detached or invalid Swift name",
+        ),
+        (
+            r"floatDataWithError:\(NSError \* _Nullable \* _Nullable\)error\s+"
+            r"NS_SWIFT_NAME\(floatData\(\)\);",
+            "Float output accessor has a detached or invalid Swift name",
+        ),
+        (
+            r"initWithModelPath:[\s\S]*?error:\(NSError \* _Nullable \* _Nullable\)error\s+"
+            r"NS_SWIFT_NAME\(init\(modelPath:threads:\)\);",
+            "Session initializer has a detached or invalid Swift name",
+        ),
+    )
+    for pattern, message in swift_name_declarations:
+        require(re.search(pattern, bridge_header) is not None, message)
+    require(
+        re.search(r";\s*NS_SWIFT_NAME\(", bridge_header) is None,
+        "NS_SWIFT_NAME must precede the method declaration semicolon",
+    )
+
+    require(
+        "runWithInputs:" in bridge_header
+        and "outputNames:" in bridge_header
+        and "error:(NSError * _Nullable * _Nullable)error;" in bridge_header,
+        "C API bridge run method must declare its NSError completion parameter and terminate with a semicolon",
+    )
     require("NS_SWIFT_NAME(run(withInputs:outputNames:))" not in bridge_header,
             "run method Swift name must not omit the NSError parameter")
-    require("error:(NSError * _Nullable * _Nullable)error;" in bridge_header,
-            "run method declaration must terminate with a semicolon")
 
     required_api = (
         "OrtGetApiBase",
