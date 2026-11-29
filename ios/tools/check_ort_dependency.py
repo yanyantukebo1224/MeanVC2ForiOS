@@ -26,6 +26,7 @@ def validate(root: Path) -> None:
     podfile = (root / "ios/Podfile").read_text(encoding="utf-8")
     workflow = (root / ".github/workflows/ios-build.yml").read_text(encoding="utf-8")
     bridge_source = (root / "ios/MeanVC2/MeanVC2ORTBridge.mm").read_text(encoding="utf-8")
+    bridge_header = (root / "ios/MeanVC2/MeanVC2ORTBridge.h").read_text(encoding="utf-8")
     bridging_header = (root / "ios/MeanVC2/MeanVC2-Bridging-Header.h").read_text(encoding="utf-8")
     project = (root / "ios/MeanVC2/MeanVC2.xcodeproj/project.pbxproj").read_text(encoding="utf-8")
     notices = (root / "THIRD_PARTY_NOTICES.md").read_text(encoding="utf-8")
@@ -50,6 +51,10 @@ def validate(root: Path) -> None:
             "Swift bridging header does not import the in-repository C API adapter")
     require("#import <onnxruntime_c_api.h>" in bridge_source,
             "Objective-C++ adapter does not import the public ONNX Runtime C API header")
+    require("runWithInputs:" in bridge_header and "outputNames:" in bridge_header and "error:" in bridge_header,
+            "C API bridge run method must follow the NSError completion convention")
+    require("NS_SWIFT_NAME(run(withInputs:outputNames:))" not in bridge_header,
+            "run method Swift name must not omit the NSError parameter")
 
     required_api = (
         "OrtGetApiBase",

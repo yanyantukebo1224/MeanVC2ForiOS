@@ -48,6 +48,11 @@ class DependencyBridgeTests(unittest.TestCase):
             "test -d Pods/onnxruntime-c/onnxruntime.xcframework\n",
             encoding="utf-8",
         )
+        (self.root / "ios/MeanVC2/MeanVC2ORTBridge.h").write_text(
+            "- (NSDictionary<NSString *, MeanVC2ORTValue *> *)runWithInputs:(NSDictionary<NSString *, MeanVC2ORTValue *> *)inputs\\n"
+            " outputNames:(NSArray<NSString *> *)outputNames error:(NSError * _Nullable * _Nullable)error;\\n",
+            encoding="utf-8",
+        )
         (self.root / "ios/MeanVC2/MeanVC2ORTBridge.mm").write_text(
             '#import <onnxruntime_c_api.h>\n'
             "OrtGetApiBase(); CreateEnv; CreateSession; "
@@ -91,6 +96,16 @@ class DependencyBridgeTests(unittest.TestCase):
             encoding="utf-8",
         )
         with self.assertRaisesRegex(ValueError, "unavailable upstream Objective-C"):
+            checker.validate(self.root)
+
+    def test_rejects_swift_name_that_drops_error_parameter(self) -> None:
+        path = self.root / "ios/MeanVC2/MeanVC2ORTBridge.h"
+        path.write_text(
+            path.read_text(encoding="utf-8")
+            + "NS_SWIFT_NAME(run(withInputs:outputNames:));\\n",
+            encoding="utf-8",
+        )
+        with self.assertRaisesRegex(ValueError, "must not omit the NSError parameter"):
             checker.validate(self.root)
 
     def test_rejects_missing_c_api_header_import(self) -> None:

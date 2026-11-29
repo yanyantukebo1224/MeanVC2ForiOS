@@ -41,7 +41,6 @@ NS_ASSUME_NONNULL_BEGIN
 - (NSDictionary<NSString *, MeanVC2ORTValue *> *)runWithInputs:(NSDictionary<NSString *, MeanVC2ORTValue *> *)inputs
                                                    outputNames:(NSArray<NSString *> *)outputNames
                                                          error:(NSError * _Nullable * _Nullable)error
-    NS_SWIFT_NAME(run(withInputs:outputNames:));
 
 - (instancetype)init NS_UNAVAILABLE;
 + (instancetype)new NS_UNAVAILABLE;
