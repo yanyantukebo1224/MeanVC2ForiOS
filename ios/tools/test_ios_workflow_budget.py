@@ -45,7 +45,6 @@ def main() -> int:
             index += 1
 
     required_budgets = {
-        "Verify ONNX Runtime Objective-C source archive": 10,
         "Install CocoaPods dependencies": 15,
         "Build iOS Simulator app": 20,
         "Download and verify ONNX smoke-test models": 12,

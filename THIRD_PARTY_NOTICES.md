@@ -24,24 +24,24 @@ requirements.
 
 ## ONNX Runtime
 
-The Objective-C API sources are pinned to the immutable ONNX Runtime commit
-`3a728b75062256951b6e19ce718907cf1a1d4cf0` in Microsoft's repository. CocoaPods
-downloads the standard codeload `/zip/<full-commit-SHA>` archive rather than a mutable tag or
-branch. The `/legacy.zip/<SHA>` route returned HTTP 404 and is not used. The podspec retains Microsoft's upstream MIT license. CI downloads the
-same immutable URL directly, validates ZIP integrity, and checks for the public
-Objective-C header and upstream license. It deliberately avoids a separate
-GitHub REST API lookup because hosted-runner API 403/rate-limit responses had
-blocked the build before the archive could be tested.
-
-The iOS C/C++ XCFramework is ONNX Runtime `v1.24.3`. Its transport mirror is
-the [`vendor-onnxruntime-c-1.24.3` release](https://github.com/baijum/ukulele-companion/releases/tag/vendor-onnxruntime-c-1.24.3)
+The iOS runtime is ONNX Runtime 1.24.3, licensed under the MIT License. The
+C/C++ XCFramework is obtained from the
+[`vendor-onnxruntime-c-1.24.3` release](https://github.com/baijum/ukulele-companion/releases/tag/vendor-onnxruntime-c-1.24.3)
 in `baijum/ukulele-companion`. The release metadata identifies Microsoft's
-upstream `v1.24.3` archive, records the original and Azure fallback URLs, and
-publishes SHA-256
-`b7eedc45932bac758ffd057cac0feb3f682269e47750b159e4c865145cbf0a8e`.
-The local CocoaPods specification pins that GitHub asset and digest; TLS
-verification is not disabled. The mirror release identifies the binary under
-the MIT License, and the archive's upstream license file is preserved.
+upstream v1.24.3 build and records the original and fallback URLs. The local
+CocoaPods specification pins the archive URL and SHA-256
+`b7eedc45932bac758ffd057cac0feb3f682269e47750b159e4c865145cbf0a8e`; TLS
+verification is not disabled, and the archive's upstream MIT license file is
+preserved.
+
+The app's `MeanVC2ORTBridge.mm` is an in-repository Objective-C++ adapter over
+the public `onnxruntime_c_api.h` API. It does not copy or redistribute
+Microsoft's separate Objective-C wrapper sources, and the build no longer
+downloads an upstream Objective-C source archive. The adapter retains borrowed
+input tensor storage for the lifetime of each `OrtValue`, validates tensor
+byte counts, and releases runtime-owned sessions, values, memory-info objects
+and tensor metadata through the C API. The process-wide `OrtEnv` remains alive
+for the app process lifetime.
 
 ## Responsible use
 

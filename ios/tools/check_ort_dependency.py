@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate reproducible ONNX Runtime CocoaPods source provenance."""
+"""Validate the pinned ONNX Runtime C/C++ binary and the in-repo C API bridge."""
 
 from __future__ import annotations
 
@@ -12,11 +12,6 @@ EXPECTED_C_URL = (
     "vendor-onnxruntime-c-1.24.3/pod-archive-onnxruntime-c-1.24.3.zip"
 )
 EXPECTED_C_SHA256 = "b7eedc45932bac758ffd057cac0feb3f682269e47750b159e4c865145cbf0a8e"
-EXPECTED_OBJC_COMMIT = "3a728b75062256951b6e19ce718907cf1a1d4cf0"
-EXPECTED_OBJC_URL = (
-    "https://codeload.github.com/microsoft/onnxruntime/zip/"
-    + EXPECTED_OBJC_COMMIT
-)
 
 
 def require(condition: bool, message: str) -> None:
@@ -28,11 +23,11 @@ def validate(root: Path) -> None:
     c_spec = json.loads(
         (root / "ios/Podspecs/onnxruntime-c.podspec.json").read_text(encoding="utf-8")
     )
-    objc_spec = json.loads(
-        (root / "ios/Podspecs/onnxruntime-objc.podspec.json").read_text(encoding="utf-8")
-    )
     podfile = (root / "ios/Podfile").read_text(encoding="utf-8")
     workflow = (root / ".github/workflows/ios-build.yml").read_text(encoding="utf-8")
+    bridge_source = (root / "ios/MeanVC2/MeanVC2ORTBridge.mm").read_text(encoding="utf-8")
+    bridging_header = (root / "ios/MeanVC2/MeanVC2-Bridging-Header.h").read_text(encoding="utf-8")
+    project = (root / "ios/MeanVC2/MeanVC2.xcodeproj/project.pbxproj").read_text(encoding="utf-8")
     notices = (root / "THIRD_PARTY_NOTICES.md").read_text(encoding="utf-8")
 
     require(c_spec["name"] == "onnxruntime-c" and c_spec["version"] == "1.24.3",
@@ -42,40 +37,64 @@ def validate(root: Path) -> None:
             "C/C++ pod archive URL changed")
     require(c_spec["source"]["sha256"] == EXPECTED_C_SHA256,
             "C/C++ pod archive SHA-256 changed")
+    require(c_spec["vendored_frameworks"] == "onnxruntime.xcframework",
+            "C/C++ pod no longer vendors the pinned XCFramework")
+    require(c_spec.get("public_header_files") == "Headers/*.h",
+            "C API headers must be exported as public pod headers")
 
-    require(objc_spec["name"] == "onnxruntime-objc" and objc_spec["version"] == "1.24.3",
-            "Objective-C pod identity or version changed")
-    require(objc_spec["license"]["type"] == "MIT", "Objective-C pod license is not MIT")
-    require(objc_spec["source"] == {"http": EXPECTED_OBJC_URL, "flatten": True},
-            "Objective-C source must use the immutable upstream commit archive")
-    require(EXPECTED_OBJC_URL.endswith("/zip/" + EXPECTED_OBJC_COMMIT),
-            "Objective-C source must use the standard codeload zip endpoint")
-    require(objc_spec["subspecs"][0]["dependencies"]["onnxruntime-c"] == ["1.24.3"],
-            "Objective-C pod must depend on the matching C/C++ runtime")
-
-    require("Podspecs/onnxruntime-c.podspec.json" in podfile,
+    require("pod 'onnxruntime-c'" in podfile,
             "Podfile does not include the pinned C/C++ podspec")
-    require("Podspecs/onnxruntime-objc.podspec.json" in podfile,
-            "Podfile does not include the pinned Objective-C podspec")
-    require("download.onnxruntime.ai" not in podfile,
-            "Podfile still references the unavailable download host")
+    require("onnxruntime-objc" not in podfile,
+            "Podfile must not depend on the unavailable upstream Objective-C source archive")
+    require('#import "MeanVC2ORTBridge.h"' in bridging_header,
+            "Swift bridging header does not import the in-repository C API adapter")
+    require("#import <onnxruntime_c_api.h>" in bridge_source,
+            "Objective-C++ adapter does not import the public ONNX Runtime C API header")
 
-    require(EXPECTED_OBJC_URL in workflow,
-            "CI must retain the immutable Objective-C source commit in the archive URL")
-    require("api.github.com/repos/microsoft/onnxruntime/commits/" not in workflow,
-            "CI must not depend on the GitHub REST API to verify an already pinned commit URL")
-    require("unzip -tq build/onnxruntime-objc-source.zip" in workflow,
-            "CI must validate the downloaded Objective-C archive integrity")
-    require("objectivec/include/onnxruntime.h" in workflow and "/LICENSE" in workflow,
-            "CI must verify the public Objective-C header and upstream license are present")
-    require("refs/heads/" not in workflow and "refs/tags/" not in workflow,
-            "CI must not download a mutable branch or tag archive")
-    require(EXPECTED_OBJC_COMMIT in notices,
-            "Third-party notices must document the exact Objective-C source commit")
+    required_api = (
+        "OrtGetApiBase",
+        "CreateEnv",
+        "CreateSession",
+        "CreateTensorWithDataAsOrtValue",
+        "api->Run(",
+        "GetTensorMutableData",
+        "ReleaseValue",
+        "ReleaseSession",
+    )
+    for symbol in required_api:
+        require(symbol in bridge_source, f"C API adapter is missing {symbol}")
+    require("data.length != expectedBytes" in bridge_source,
+            "C API adapter must reject tensor byte-count mismatches")
+    require("_backingData = ownedData" in bridge_source,
+            "C API adapter must retain borrowed input tensor storage")
+
+    require("MeanVC2ORTBridge.h" in project,
+            "Xcode project does not reference the C API bridge header")
+    require("MeanVC2ORTBridge.mm in Sources" in project,
+            "Xcode app target does not compile the Objective-C++ C API bridge")
+
+    require("pod install" in workflow, "iOS workflow does not install CocoaPods dependencies")
+    require('grep -F "onnxruntime-c (1.24.3)" Podfile.lock' in workflow,
+            "iOS workflow does not verify the pinned C/C++ pod version")
+    require("Pods/Headers/Public/onnxruntime-c/onnxruntime_c_api.h" in workflow,
+            "iOS workflow does not verify that the public C API header was installed")
+    require("Pods/onnxruntime-c/onnxruntime.xcframework" in workflow,
+            "iOS workflow does not verify the vendored XCFramework")
+    require("onnxruntime-objc" not in workflow,
+            "iOS workflow still depends on the upstream Objective-C pod")
+    require("codeload.github.com/microsoft/onnxruntime" not in workflow,
+            "iOS workflow still downloads the unavailable upstream source archive")
+
+    require("onnxruntime-objc.podspec.json" not in podfile,
+            "Podfile still references the obsolete Objective-C podspec")
+    require(not (root / "ios/Podspecs/onnxruntime-objc.podspec.json").exists(),
+            "obsolete Objective-C podspec must be removed")
+    require("MeanVC2ORTBridge.mm" in notices and "MIT" in notices,
+            "third-party notices must identify the C API adapter and ONNX Runtime license")
 
     print(
-        "ONNX Runtime provenance OK: C/C++ archive SHA-256 pinned; "
-        "Objective-C sources pinned to immutable commit " + EXPECTED_OBJC_COMMIT + "."
+        "ONNX Runtime dependency OK: SHA-256-pinned 1.24.3 XCFramework; "
+        "in-repository Objective-C++ bridge uses the public C API."
     )
 
 
@@ -90,7 +109,7 @@ def main() -> int:
     try:
         validate(args.repo_root.resolve())
     except (AssertionError, KeyError, OSError, ValueError) as error:
-        raise SystemExit("ONNX Runtime provenance check failed: " + str(error)) from error
+        raise SystemExit("ONNX Runtime dependency check failed: " + str(error)) from error
     return 0
 
 

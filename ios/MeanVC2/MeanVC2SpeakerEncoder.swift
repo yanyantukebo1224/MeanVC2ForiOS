@@ -26,8 +26,7 @@ final class MeanVC2SpeakerEncoder {
         let input = try ORTTensor.float(waveform, shape: [1, waveform.count])
         let result = try session.run(
             withInputs: ["wav": input],
-            outputNames: ["embedding"],
-            runOptions: nil
+            outputNames: ["embedding"]
         )
         guard let value = result["embedding"] else {
             throw MeanVC2ONNXError.invalidTensor("Speaker embedding output is missing")

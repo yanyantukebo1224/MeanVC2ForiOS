@@ -372,8 +372,7 @@ final class MeanVC2ONNXStream: @unchecked Sendable {
         }
         let result = try session.run(
             withInputs: inputs,
-            outputNames: outputs,
-            runOptions: nil
+            outputNames: outputs.sorted()
         )
         return result
     }
@@ -434,30 +433,29 @@ final class MeanVC2ONNXStream: @unchecked Sendable {
 
 enum ORTTensor {
     static func float(_ values: [Float], shape: [Int]) throws -> ORTValue {
-        let data = NSMutableData()
-        values.withUnsafeBytes { bytes in
-            if let base = bytes.baseAddress, bytes.count > 0 {
-                data.append(base, length: bytes.count)
-            }
-        }
-        return try ORTValue(
-            tensorData: data,
-            elementType: .float,
-            shape: shape.map { NSNumber(value: $0) }
-        )
+        let data = values.withUnsafeBytes { Data($0) }
+        return try ORTValue(floatData: data, shape: shape.map { NSNumber(value: $0) })
     }
 
     static func int64Scalar(_ value: Int64) throws -> ORTValue {
         var mutableValue = value
-        let data = NSMutableData(bytes: &mutableValue, length: MemoryLayout<Int64>.size)
-        return try ORTValue(tensorData: data, elementType: .int64, shape: [])
+        let data = withUnsafeBytes(of: &mutableValue) { Data($0) }
+        return try ORTValue(int64Data: data, shape: [])
     }
 
     static func readFloat(_ value: ORTValue) throws -> [Float] {
-        let data = try value.tensorData()
-        let count = data.length / MemoryLayout<Float>.size
+        let data = try value.floatData()
+        guard data.count % MemoryLayout<Float>.size == 0 else {
+            throw MeanVC2ONNXError.invalidTensor("Float32 tensor byte count is not aligned")
+        }
+        let count = data.count / MemoryLayout<Float>.size
         guard count > 0 else { return [] }
-        let pointer = data.bytes.assumingMemoryBound(to: Float.self)
-        return Array(UnsafeBufferPointer(start: pointer, count: count))
+        return data.withUnsafeBytes { bytes in
+            guard let base = bytes.baseAddress else { return [] }
+            return Array(UnsafeBufferPointer(
+                start: base.assumingMemoryBound(to: Float.self),
+                count: count
+            ))
+        }
     }
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regression tests for immutable ONNX Runtime dependency pinning."""
+"""Regression tests for the pinned ONNX Runtime C API integration."""
 
 from __future__ import annotations
 
@@ -11,12 +11,14 @@ from pathlib import Path
 import check_ort_dependency as checker
 
 
-class DependencyProvenanceTests(unittest.TestCase):
+class DependencyBridgeTests(unittest.TestCase):
     def setUp(self) -> None:
         self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name)
         (self.root / "ios/Podspecs").mkdir(parents=True)
+        (self.root / "ios/MeanVC2/MeanVC2.xcodeproj").mkdir(parents=True)
         (self.root / ".github/workflows").mkdir(parents=True)
+
         c_spec = {
             "name": "onnxruntime-c",
             "version": "1.24.3",
@@ -25,96 +27,106 @@ class DependencyProvenanceTests(unittest.TestCase):
                 "http": checker.EXPECTED_C_URL,
                 "sha256": checker.EXPECTED_C_SHA256,
             },
-        }
-        objc_spec = {
-            "name": "onnxruntime-objc",
-            "version": "1.24.3",
-            "license": {"type": "MIT"},
-            "source": {"http": checker.EXPECTED_OBJC_URL, "flatten": True},
-            "subspecs": [{"dependencies": {"onnxruntime-c": ["1.24.3"]}}],
+            "vendored_frameworks": "onnxruntime.xcframework",
+            "source_files": "Headers/*.h",
+            "public_header_files": "Headers/*.h",
         }
         (self.root / "ios/Podspecs/onnxruntime-c.podspec.json").write_text(
             json.dumps(c_spec), encoding="utf-8"
         )
-        (self.root / "ios/Podspecs/onnxruntime-objc.podspec.json").write_text(
-            json.dumps(objc_spec), encoding="utf-8"
-        )
         (self.root / "ios/Podfile").write_text(
-            "Podspecs/onnxruntime-c.podspec.json\n"
-            "Podspecs/onnxruntime-objc.podspec.json\n",
+            "target 'MeanVC2' do\n"
+            "  pod 'onnxruntime-c', :podspec => 'Podspecs/onnxruntime-c.podspec.json'\n"
+            "end\n",
             encoding="utf-8",
         )
         (self.root / ".github/workflows/ios-build.yml").write_text(
-            'url="' + checker.EXPECTED_OBJC_URL + '"\n'
-            'curl --fail --location "$url" -o build/onnxruntime-objc-source.zip\n'
-            'unzip -tq build/onnxruntime-objc-source.zip\n'
-            "grep objectivec/include/onnxruntime.h\n"
-            "grep /LICENSE\n",
+            "cd ios\n"
+            "pod install\n"
+            'grep -F "onnxruntime-c (1.24.3)" Podfile.lock\n'
+            "test -f Pods/Headers/Public/onnxruntime-c/onnxruntime_c_api.h\n"
+            "test -d Pods/onnxruntime-c/onnxruntime.xcframework\n",
+            encoding="utf-8",
+        )
+        (self.root / "ios/MeanVC2/MeanVC2ORTBridge.mm").write_text(
+            '#import <onnxruntime_c_api.h>\n'
+            "OrtGetApiBase(); CreateEnv; CreateSession; "
+            "CreateTensorWithDataAsOrtValue; api->Run(; "
+            "GetTensorMutableData; ReleaseValue; ReleaseSession;\n"
+            "data.length != expectedBytes; _backingData = ownedData;\n",
+            encoding="utf-8",
+        )
+        (self.root / "ios/MeanVC2/MeanVC2-Bridging-Header.h").write_text(
+            '#import "MeanVC2ORTBridge.h"\n',
+            encoding="utf-8",
+        )
+        (self.root / "ios/MeanVC2/MeanVC2.xcodeproj/project.pbxproj").write_text(
+            "B100 /* MeanVC2ORTBridge.h */\n"
+            "A100 /* MeanVC2ORTBridge.mm in Sources */\n",
             encoding="utf-8",
         )
         (self.root / "THIRD_PARTY_NOTICES.md").write_text(
-            "The Objective-C API sources are pinned to the immutable ONNX Runtime commit\n"
-            + "`" + checker.EXPECTED_OBJC_COMMIT + "` in the Microsoft repository.\n",
+            "MeanVC2ORTBridge.mm is an in-repository adapter. ONNX Runtime is MIT.\n",
             encoding="utf-8",
         )
 
     def tearDown(self) -> None:
         self.temp.cleanup()
 
-    def test_accepts_immutable_commit_archive(self) -> None:
+    def test_accepts_pinned_c_api_bridge(self) -> None:
         checker.validate(self.root)
 
-    def test_rejects_mutable_release_branch(self) -> None:
-        path = self.root / "ios/Podspecs/onnxruntime-objc.podspec.json"
-        spec = json.loads(path.read_text(encoding="utf-8"))
-        spec["source"]["http"] = (
-            "https://codeload.github.com/microsoft/onnxruntime/legacy.zip/"
-            "refs/heads/rel-1.24.3"
-        )
-        path.write_text(json.dumps(spec), encoding="utf-8")
-        with self.assertRaisesRegex(ValueError, "immutable upstream commit"):
-            checker.validate(self.root)
-
-    def test_rejects_different_commit_in_ci_archive_url(self) -> None:
-        path = self.root / ".github/workflows/ios-build.yml"
-        path.write_text(
-            path.read_text(encoding="utf-8").replace(
-                checker.EXPECTED_OBJC_COMMIT, "0" * 40
-            ),
-            encoding="utf-8",
-        )
-        with self.assertRaisesRegex(ValueError, "immutable Objective-C source commit"):
-            checker.validate(self.root)
-
-    def test_rejects_legacy_commit_archive_endpoint(self) -> None:
-        path = self.root / "ios/Podspecs/onnxruntime-objc.podspec.json"
-        spec = json.loads(path.read_text(encoding="utf-8"))
-        spec["source"]["http"] = (
-            "https://codeload.github.com/microsoft/onnxruntime/legacy.zip/"
-            + checker.EXPECTED_OBJC_COMMIT
-        )
-        path.write_text(json.dumps(spec), encoding="utf-8")
-        with self.assertRaisesRegex(ValueError, "immutable upstream commit archive"):
-            checker.validate(self.root)
-
-    def test_rejects_github_api_preflight(self) -> None:
-        path = self.root / ".github/workflows/ios-build.yml"
-        path.write_text(
-            path.read_text(encoding="utf-8")
-            + "curl https://api.github.com/repos/microsoft/onnxruntime/commits/"
-            + checker.EXPECTED_OBJC_COMMIT
-            + "\\n",
-            encoding="utf-8",
-        )
-        with self.assertRaisesRegex(ValueError, "must not depend on the GitHub REST API"):
-            checker.validate(self.root)
-
-    def test_rejects_unpinned_c_archive(self) -> None:
+    def test_rejects_unpinned_c_archive_digest(self) -> None:
         path = self.root / "ios/Podspecs/onnxruntime-c.podspec.json"
         spec = json.loads(path.read_text(encoding="utf-8"))
         spec["source"]["sha256"] = "0" * 64
         path.write_text(json.dumps(spec), encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "SHA-256 changed"):
+            checker.validate(self.root)
+
+    def test_rejects_objective_c_pod_dependency(self) -> None:
+        path = self.root / "ios/Podfile"
+        path.write_text(
+            path.read_text(encoding="utf-8") + "pod 'onnxruntime-objc'\n",
+            encoding="utf-8",
+        )
+        with self.assertRaisesRegex(ValueError, "unavailable upstream Objective-C"):
+            checker.validate(self.root)
+
+    def test_rejects_missing_c_api_header_import(self) -> None:
+        path = self.root / "ios/MeanVC2/MeanVC2ORTBridge.mm"
+        path.write_text("OrtGetApiBase();\n", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "public ONNX Runtime C API header"):
+            checker.validate(self.root)
+
+    def test_rejects_bridge_not_compiled_by_xcode(self) -> None:
+        path = self.root / "ios/MeanVC2/MeanVC2.xcodeproj/project.pbxproj"
+        path.write_text("B100 /* MeanVC2ORTBridge.h */\n", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "does not compile"):
+            checker.validate(self.root)
+
+    def test_rejects_missing_borrowed_buffer_lifetime_guard(self) -> None:
+        path = self.root / "ios/MeanVC2/MeanVC2ORTBridge.mm"
+        path.write_text(
+            path.read_text(encoding="utf-8").replace("_backingData = ownedData;", ""),
+            encoding="utf-8",
+        )
+        with self.assertRaisesRegex(ValueError, "retain borrowed input tensor storage"):
+            checker.validate(self.root)
+
+    def test_rejects_old_codeload_dependency_step(self) -> None:
+        path = self.root / ".github/workflows/ios-build.yml"
+        path.write_text(
+            path.read_text(encoding="utf-8")
+            + "https://codeload.github.com/microsoft/onnxruntime/zip/abc\n",
+            encoding="utf-8",
+        )
+        with self.assertRaisesRegex(ValueError, "unavailable upstream source archive"):
+            checker.validate(self.root)
+
+    def test_rejects_obsolete_objective_c_podspec(self) -> None:
+        (self.root / "ios/Podspecs/onnxruntime-objc.podspec.json").write_text("{}")
+        with self.assertRaisesRegex(ValueError, "obsolete Objective-C podspec"):
             checker.validate(self.root)
 
 

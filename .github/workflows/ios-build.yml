@@ -29,22 +29,6 @@ jobs:
         run: xcodebuild -version
       - name: Check pinned ONNX Runtime dependency provenance
         run: python3 ios/tools/check_ort_dependency.py && python3 ios/tools/test_ort_dependency.py
-      - name: Verify ONNX Runtime Objective-C source archive
-        timeout-minutes: 10
-        run: |
-          set -euo pipefail
-          mkdir -p build
-          url="https://codeload.github.com/microsoft/onnxruntime/zip/3a728b75062256951b6e19ce718907cf1a1d4cf0"
-          # The full commit SHA in this URL is the immutable source pin. Avoid
-          # a separate api.github.com lookup: hosted runners can receive transient
-          # API 403/rate-limit responses even when codeload is reachable.
-          curl --fail --location --retry 3 --retry-all-errors --connect-timeout 15 --max-time 300 \
-            --user-agent "MeanVC2-iOS-CI" "$url" -o build/onnxruntime-objc-source.zip
-          unzip -tq build/onnxruntime-objc-source.zip
-          echo "ONNX Runtime Objective-C source archive SHA256:"
-          shasum -a 256 build/onnxruntime-objc-source.zip
-          unzip -l build/onnxruntime-objc-source.zip | grep -E 'objectivec/include/onnxruntime.h$'
-          unzip -l build/onnxruntime-objc-source.zip | grep -E '/LICENSE$'
       - name: Install CocoaPods dependencies
         timeout-minutes: 15
         run: |
@@ -56,7 +40,8 @@ jobs:
           cd ios
           pod install
           grep -F "onnxruntime-c (1.24.3)" Podfile.lock
-          grep -E "onnxruntime-objc(/Core)? \\(1\\.24\\.3\\)" Podfile.lock
+          test -f Pods/Headers/Public/onnxruntime-c/onnxruntime_c_api.h
+          test -d Pods/onnxruntime-c/onnxruntime.xcframework
       - name: Build iOS Simulator app
         timeout-minutes: 20
         run: |
