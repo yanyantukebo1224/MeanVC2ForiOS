@@ -13,7 +13,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 - (instancetype)initWithFloatData:(NSData *)data
                              shape:(NSArray<NSNumber *> *)shape
-                             error:(NSError * _Nullable * _Nullable)error
+                             error:(NSError * _Nullable * _Nullable)error;
     NS_SWIFT_NAME(init(floatData:shape:));
 
 - (instancetype)initWithInt64Data:(NSData *)data

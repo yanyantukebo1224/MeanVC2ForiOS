@@ -98,6 +98,18 @@ class DependencyBridgeTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unavailable upstream Objective-C"):
             checker.validate(self.root)
 
+    def test_rejects_run_method_without_semicolon(self) -> None:
+        path = self.root / "ios/MeanVC2/MeanVC2ORTBridge.h"
+        path.write_text(
+            path.read_text(encoding="utf-8").replace(
+                "error:(NSError * _Nullable * _Nullable)error;",
+                "error:(NSError * _Nullable * _Nullable)error",
+            ),
+            encoding="utf-8",
+        )
+        with self.assertRaisesRegex(ValueError, "terminate with a semicolon"):
+            checker.validate(self.root)
+
     def test_rejects_swift_name_that_drops_error_parameter(self) -> None:
         path = self.root / "ios/MeanVC2/MeanVC2ORTBridge.h"
         path.write_text(
