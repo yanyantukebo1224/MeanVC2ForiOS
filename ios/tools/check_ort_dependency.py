@@ -85,15 +85,15 @@ def validate(root: Path) -> None:
         "NS_SWIFT_NAME must precede the method declaration semicolon",
     )
 
+    require("NS_SWIFT_NAME(run(withInputs:outputNames:))" not in bridge_header,
+            "run method Swift name must not omit the NSError parameter")
+
     require(
         "runWithInputs:" in bridge_header
         and "outputNames:" in bridge_header
         and "error:(NSError * _Nullable * _Nullable)error;" in bridge_header,
         "C API bridge run method must declare its NSError completion parameter and terminate with a semicolon",
     )
-    require("NS_SWIFT_NAME(run(withInputs:outputNames:))" not in bridge_header,
-            "run method Swift name must not omit the NSError parameter")
-
     required_api = (
         "OrtGetApiBase",
         "CreateEnv",
