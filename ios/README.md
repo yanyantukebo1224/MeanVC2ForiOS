@@ -47,7 +47,7 @@ has been tested on the target iPhone against the pinned Python reference.
 ## Build
 
 Install CocoaPods (if needed), then run `cd ios && pod install`. Open
-`ios/MeanVC2/MeanVC2.xcworkspace` in Xcode. The Podfile installs only the local
+`ios/MeanVC2.xcworkspace` in Xcode. The Podfile installs only the local
 `onnxruntime-c` podspec, whose XCFramework archive is pinned by SHA-256. The
 app's `MeanVC2ORTBridge.mm` adapter uses the public
 `onnxruntime_c_api.h` header exported by that pod; the Swift bridging header

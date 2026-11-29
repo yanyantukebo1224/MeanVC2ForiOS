@@ -12,6 +12,9 @@ WORKFLOW = ROOT / ".github/workflows/ios-build.yml"
 
 def main() -> int:
     text = WORKFLOW.read_text(encoding="utf-8")
+    assert "-workspace ios/MeanVC2.xcworkspace" in text, "xcodebuild must use the workspace CocoaPods creates beside the Podfile"
+    assert "ios/MeanVC2/MeanVC2.xcworkspace" not in text, "stale nested workspace path remains"
+    assert "test -d MeanVC2.xcworkspace" in text, "CocoaPods workspace existence is not verified"
 
     job = re.search(
         r"(?ms)^jobs:\s*\n\s+build:\s*\n.*?^\s+runs-on:\s*macos-15\s*\n\s+timeout-minutes:\s*(\d+)",

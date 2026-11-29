@@ -42,11 +42,12 @@ jobs:
           grep -F "onnxruntime-c (1.24.3)" Podfile.lock
           test -f Pods/Headers/Public/onnxruntime-c/onnxruntime_c_api.h
           test -d Pods/onnxruntime-c/onnxruntime.xcframework
+          test -d MeanVC2.xcworkspace
       - name: Build iOS Simulator app
         timeout-minutes: 20
         run: |
           xcodebuild \
-            -workspace ios/MeanVC2/MeanVC2.xcworkspace \
+            -workspace ios/MeanVC2.xcworkspace \
             -scheme MeanVC2 \
             -configuration Debug \
             -sdk iphonesimulator \
