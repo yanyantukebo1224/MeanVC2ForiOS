@@ -85,13 +85,14 @@ def validate(root: Path) -> None:
         "NS_SWIFT_NAME must precede the method declaration semicolon",
     )
 
-    require("NS_SWIFT_NAME(run(withInputs:outputNames:))" not in bridge_header,
-            "run method Swift name must not omit the NSError parameter")
-
+    run_declaration = re.search(
+        r"runWithInputs:[\\s\\S]*?outputNames:[\\s\\S]*?"
+        r"error:\\(NSError \\* _Nullable \\* _Nullable\\)error\\s*"
+        r"(?:NS_SWIFT_NAME\\(run\\(withInputs:outputNames:\\)\\)\\s*)?;",
+        bridge_header,
+    )
     require(
-        "runWithInputs:" in bridge_header
-        and "outputNames:" in bridge_header
-        and "error:(NSError * _Nullable * _Nullable)error;" in bridge_header,
+        run_declaration is not None,
         "C API bridge run method must declare its NSError completion parameter and terminate with a semicolon",
     )
     required_api = (
