@@ -11,6 +11,30 @@ from pathlib import Path
 import check_ort_dependency as checker
 
 
+VALID_BRIDGE_HEADER = """- (instancetype)initWithFloatData:(NSData *)data
+                            shape:(NSArray<NSNumber *> *)shape
+                            error:(NSError * _Nullable * _Nullable)error
+    NS_SWIFT_NAME(init(floatData:shape:));
+
+- (instancetype)initWithInt64Data:(NSData *)data
+                            shape:(NSArray<NSNumber *> *)shape
+                            error:(NSError * _Nullable * _Nullable)error
+    NS_SWIFT_NAME(init(int64Data:shape:));
+
+- (NSData *)floatDataWithError:(NSError * _Nullable * _Nullable)error
+    NS_SWIFT_NAME(floatData());
+
+- (instancetype)initWithModelPath:(NSString *)modelPath
+                           threads:(NSInteger)threads
+                             error:(NSError * _Nullable * _Nullable)error
+    NS_SWIFT_NAME(init(modelPath:threads:));
+
+- (NSDictionary<NSString *, MeanVC2ORTValue *> *)runWithInputs:(NSDictionary<NSString *, MeanVC2ORTValue *> *)inputs
+                                                   outputNames:(NSArray<NSString *> *)outputNames
+                                                         error:(NSError * _Nullable * _Nullable)error;
+"""
+
+
 class DependencyBridgeTests(unittest.TestCase):
     def setUp(self) -> None:
         self.temp = tempfile.TemporaryDirectory()
@@ -49,9 +73,7 @@ class DependencyBridgeTests(unittest.TestCase):
             encoding="utf-8",
         )
         (self.root / "ios/MeanVC2/MeanVC2ORTBridge.h").write_text(
-            "- (NSDictionary<NSString *, MeanVC2ORTValue *> *)runWithInputs:(NSDictionary<NSString *, MeanVC2ORTValue *> *)inputs\\n"
-            " outputNames:(NSArray<NSString *> *)outputNames error:(NSError * _Nullable * _Nullable)error;\\n",
-            encoding="utf-8",
+            VALID_BRIDGE_HEADER, encoding="utf-8"
         )
         (self.root / "ios/MeanVC2/MeanVC2ORTBridge.mm").write_text(
             '#import <onnxruntime_c_api.h>\n'
@@ -114,10 +136,24 @@ class DependencyBridgeTests(unittest.TestCase):
         path = self.root / "ios/MeanVC2/MeanVC2ORTBridge.h"
         path.write_text(
             path.read_text(encoding="utf-8")
-            + "NS_SWIFT_NAME(run(withInputs:outputNames:));\\n",
+            + "NS_SWIFT_NAME(run(withInputs:outputNames:));\n",
             encoding="utf-8",
         )
         with self.assertRaisesRegex(ValueError, "must not omit the NSError parameter"):
+            checker.validate(self.root)
+
+    def test_rejects_detached_swift_name_attribute(self) -> None:
+        path = self.root / "ios/MeanVC2/MeanVC2ORTBridge.h"
+        path.write_text(
+            path.read_text(encoding="utf-8").replace(
+                "error:(NSError * _Nullable * _Nullable)error\n"
+                "    NS_SWIFT_NAME(init(floatData:shape:));",
+                "error:(NSError * _Nullable * _Nullable)error;\n"
+                "    NS_SWIFT_NAME(init(floatData:shape:));",
+            ),
+            encoding="utf-8",
+        )
+        with self.assertRaisesRegex(ValueError, "must precede the method declaration semicolon"):
             checker.validate(self.root)
 
     def test_rejects_missing_c_api_header_import(self) -> None:
