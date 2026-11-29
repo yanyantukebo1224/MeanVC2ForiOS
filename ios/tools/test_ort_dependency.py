@@ -158,7 +158,7 @@ class DependencyBridgeTests(unittest.TestCase):
             ),
             encoding="utf-8",
         )
-        with self.assertRaisesRegex(ValueError, "must precede the method declaration semicolon"):
+        with self.assertRaisesRegex(ValueError, "detached or invalid Swift name"):
             checker.validate(self.root)
 
     def test_rejects_missing_c_api_header_import(self) -> None:
