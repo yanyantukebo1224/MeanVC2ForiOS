@@ -135,8 +135,13 @@ class DependencyBridgeTests(unittest.TestCase):
     def test_rejects_swift_name_that_drops_error_parameter(self) -> None:
         path = self.root / "ios/MeanVC2/MeanVC2ORTBridge.h"
         path.write_text(
-            path.read_text(encoding="utf-8")
-            + "NS_SWIFT_NAME(run(withInputs:outputNames:));\n",
+            path.read_text(encoding="utf-8").replace(
+                "outputNames:(NSArray<NSString *> *)outputNames\n"
+                "                                                         error:(NSError * _Nullable * _Nullable)error;",
+                "outputNames:(NSArray<NSString *> *)outputNames\n"
+                "                                                         error:(NSError * _Nullable * _Nullable)error\n"
+                "    NS_SWIFT_NAME(run(withInputs:outputNames:));",
+            ),
             encoding="utf-8",
         )
         with self.assertRaisesRegex(ValueError, "must not omit the NSError parameter"):
