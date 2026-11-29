@@ -86,9 +86,9 @@ def validate(root: Path) -> None:
     )
 
     run_declaration = re.search(
-        r"runWithInputs:[\\s\\S]*?outputNames:[\\s\\S]*?"
-        r"error:\\(NSError \\* _Nullable \\* _Nullable\\)error\\s*"
-        r"(?:NS_SWIFT_NAME\\(run\\(withInputs:outputNames:\\)\\)\\s*)?;",
+        r"runWithInputs:[\s\S]*?outputNames:[\s\S]*?"
+        r"error:\(NSError \* _Nullable \* _Nullable\)error\s*"
+        r"(?:NS_SWIFT_NAME\(run\(withInputs:outputNames:\)\)\s*)?;",
         bridge_header,
     )
     require(
