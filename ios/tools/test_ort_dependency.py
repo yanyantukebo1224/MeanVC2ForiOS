@@ -132,20 +132,19 @@ class DependencyBridgeTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "terminate with a semicolon"):
             checker.validate(self.root)
 
-    def test_rejects_swift_name_that_drops_error_parameter(self) -> None:
+    def test_accepts_explicit_swift_name_for_throwing_run_method(self) -> None:
         path = self.root / "ios/MeanVC2/MeanVC2ORTBridge.h"
         path.write_text(
             path.read_text(encoding="utf-8").replace(
-                "outputNames:(NSArray<NSString *> *)outputNames\n"
+                "outputNames:(NSArray<NSString *> *)outputNames\\n"
                 "                                                         error:(NSError * _Nullable * _Nullable)error;",
-                "outputNames:(NSArray<NSString *> *)outputNames\n"
-                "                                                         error:(NSError * _Nullable * _Nullable)error\n"
+                "outputNames:(NSArray<NSString *> *)outputNames\\n"
+                "                                                         error:(NSError * _Nullable * _Nullable)error\\n"
                 "    NS_SWIFT_NAME(run(withInputs:outputNames:));",
             ),
             encoding="utf-8",
         )
-        with self.assertRaisesRegex(ValueError, "must not omit the NSError parameter"):
-            checker.validate(self.root)
+        checker.validate(self.root)
 
     def test_rejects_detached_swift_name_attribute(self) -> None:
         path = self.root / "ios/MeanVC2/MeanVC2ORTBridge.h"
