@@ -194,10 +194,16 @@ class DependencyBridgeTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "sequential execution"):
             checker.validate(self.root)
 
-    def test_requires_explicit_cpu_only_coreml_status(self) -> None:
+    def test_requires_cpu_only_disclosure(self) -> None:
         path = self.root / "ios/README.md"
         path.write_text("Core ML execution provider is not enabled.\n", encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "CPU execution provider only"):
+            checker.validate(self.root)
+
+    def test_requires_coreml_disabled_disclosure(self) -> None:
+        path = self.root / "ios/README.md"
+        path.write_text("CPU execution provider only.\n", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "Core ML execution provider is not enabled"):
             checker.validate(self.root)
 
     def test_rejects_missing_c_api_header_import(self) -> None:
