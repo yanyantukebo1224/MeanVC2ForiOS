@@ -78,7 +78,12 @@ class DependencyBridgeTests(unittest.TestCase):
         (self.root / "ios/MeanVC2/MeanVC2ORTBridge.mm").write_text(
             '#import <onnxruntime_c_api.h>\n'
             "OrtGetApiBase(); CreateEnv; CreateSession; "
-            "CreateTensorWithDataAsOrtValue; api->Run(; "
+            "CreateTensorWithDataAsOrtValue; "
+            "api->SetIntraOpNumThreads(options, (int)boundedThreads); "
+            "api->SetInterOpNumThreads(options, 1); "
+            "api->SetExecutionMode(options, ORT_SEQUENTIAL); "
+            "api->SetGraphOptimizationLevel(options, ORT_ENABLE_ALL); "
+            "api->Run(; "
             "GetTensorMutableData; ReleaseValue; ReleaseSession;\n"
             "data.length != expectedBytes; _backingData = ownedData;\n",
             encoding="utf-8",
@@ -94,6 +99,11 @@ class DependencyBridgeTests(unittest.TestCase):
         )
         (self.root / "THIRD_PARTY_NOTICES.md").write_text(
             "MeanVC2ORTBridge.mm is an in-repository adapter. ONNX Runtime is MIT.\n",
+            encoding="utf-8",
+        )
+        (self.root / "ios/README.md").write_text(
+            "The active runtime uses the CPU execution provider only.\n"
+            "The Core ML execution provider is not enabled.\n",
             encoding="utf-8",
         )
 
@@ -158,6 +168,36 @@ class DependencyBridgeTests(unittest.TestCase):
             encoding="utf-8",
         )
         with self.assertRaisesRegex(ValueError, "detached or invalid Swift name"):
+            checker.validate(self.root)
+
+    def test_rejects_non_reference_inter_op_thread_count(self) -> None:
+        path = self.root / "ios/MeanVC2/MeanVC2ORTBridge.mm"
+        path.write_text(
+            path.read_text(encoding="utf-8").replace(
+                "api->SetInterOpNumThreads(options, 1)",
+                "api->SetInterOpNumThreads(options, 2)",
+            ),
+            encoding="utf-8",
+        )
+        with self.assertRaisesRegex(ValueError, "one inter-op thread"):
+            checker.validate(self.root)
+
+    def test_rejects_parallel_execution_mode(self) -> None:
+        path = self.root / "ios/MeanVC2/MeanVC2ORTBridge.mm"
+        path.write_text(
+            path.read_text(encoding="utf-8").replace(
+                "api->SetExecutionMode(options, ORT_SEQUENTIAL)",
+                "api->SetExecutionMode(options, ORT_PARALLEL)",
+            ),
+            encoding="utf-8",
+        )
+        with self.assertRaisesRegex(ValueError, "sequential execution"):
+            checker.validate(self.root)
+
+    def test_requires_explicit_cpu_only_coreml_status(self) -> None:
+        path = self.root / "ios/README.md"
+        path.write_text("Core ML execution provider is not enabled.\n", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "CPU execution provider only"):
             checker.validate(self.root)
 
     def test_rejects_missing_c_api_header_import(self) -> None:
