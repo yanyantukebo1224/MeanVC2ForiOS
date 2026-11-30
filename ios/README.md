@@ -47,9 +47,9 @@ has been tested on the target iPhone against the pinned Python reference.
 ## Execution provider and threading
 
 The active ONNX Runtime sessions currently use the **CPU execution provider only**.
-The pod weak-links the Core ML framework, but the **Core ML execution provider is
-not enabled** in the session options; weak-linking alone does not activate
-Core ML or Metal acceleration. No GPU acceleration is claimed.
+The pod weak-links the Core ML framework, but the Core ML execution provider is not enabled
+in the session options; weak-linking alone does not activate Core ML or Metal
+acceleration. No GPU acceleration is claimed.
 
 Session options are aligned with the pinned Python reference runner:
 intra-op threads default to 2, inter-op threads are fixed at 1, execution mode
