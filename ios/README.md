@@ -44,6 +44,20 @@ exporter's published INT8 listening result is not a device-quality guarantee.
 No perceptual-quality or speaker-similarity claim is made until real speech
 has been tested on the target iPhone against the pinned Python reference.
 
+## Execution provider and threading
+
+The active ONNX Runtime sessions currently use the **CPU execution provider only**.
+The pod weak-links the Core ML framework, but the **Core ML execution provider is
+not enabled** in the session options; weak-linking alone does not activate
+Core ML or Metal acceleration. No GPU acceleration is claimed.
+
+Session options are aligned with the pinned Python reference runner:
+intra-op threads default to 2, inter-op threads are fixed at 1, execution mode
+is `ORT_SEQUENTIAL`, and graph optimization is `ORT_ENABLE_ALL`. Core ML
+execution-provider enablement is a separate optimization task; it must be
+measured on supported devices and checked for graph partitioning, CPU fallback,
+and numerical parity before becoming the active path.
+
 ## Build
 
 Install CocoaPods (if needed), then run `cd ios && pod install`. Open
