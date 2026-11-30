@@ -100,6 +100,10 @@ def validate(root: Path) -> None:
         "CreateEnv",
         "CreateSession",
         "CreateTensorWithDataAsOrtValue",
+        "SetIntraOpNumThreads",
+        "SetInterOpNumThreads",
+        "SetExecutionMode",
+        "SetGraphOptimizationLevel",
         "api->Run(",
         "GetTensorMutableData",
         "ReleaseValue",
@@ -111,6 +115,18 @@ def validate(root: Path) -> None:
             "C API adapter must reject tensor byte-count mismatches")
     require("_backingData = ownedData" in bridge_source,
             "C API adapter must retain borrowed input tensor storage")
+    require("api->SetInterOpNumThreads(options, 1)" in bridge_source,
+            "C API sessions must use one inter-op thread to match the Python reference")
+    require("api->SetExecutionMode(options, ORT_SEQUENTIAL)" in bridge_source,
+            "C API sessions must use sequential execution to match the Python reference")
+    require("api->SetGraphOptimizationLevel(options, ORT_ENABLE_ALL)" in bridge_source,
+            "C API sessions must enable the same graph optimization level as the reference")
+
+    readme = (root / "ios/README.md").read_text(encoding="utf-8")
+    require("CPU execution provider only" in readme,
+            "README must disclose that the active runtime uses CPU execution only")
+    require("Core ML execution provider is not enabled" in readme,
+            "README must not imply that weak-linking Core ML enables acceleration")
 
     require("MeanVC2ORTBridge.h" in project,
             "Xcode project does not reference the C API bridge header")
