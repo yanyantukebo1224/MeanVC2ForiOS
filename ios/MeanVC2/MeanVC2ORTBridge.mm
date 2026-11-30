@@ -295,7 +295,11 @@ static BOOL MeanVC2CreateTensor(
     }
 
     const NSInteger boundedThreads = std::max<NSInteger>(1, std::min<NSInteger>(threads, INT_MAX));
+    // Match the pinned Python reference runner: intra-op=2 by default,
+    // inter-op=1, sequential graph execution, and full graph optimization.
     status = api->SetIntraOpNumThreads(options, (int)boundedThreads);
+    if (status == nullptr) status = api->SetInterOpNumThreads(options, 1);
+    if (status == nullptr) status = api->SetExecutionMode(options, ORT_SEQUENTIAL);
     if (status == nullptr) status = api->SetGraphOptimizationLevel(options, ORT_ENABLE_ALL);
     if (status != nullptr) {
         api->ReleaseSessionOptions(options);
