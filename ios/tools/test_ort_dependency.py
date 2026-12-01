@@ -197,13 +197,13 @@ class DependencyBridgeTests(unittest.TestCase):
     def test_requires_cpu_only_disclosure(self) -> None:
         path = self.root / "ios/README.md"
         path.write_text("Core ML execution provider is not enabled.\n", encoding="utf-8")
-        with self.assertRaisesRegex(ValueError, "CPU execution provider only"):
+        with self.assertRaisesRegex(ValueError, "README must disclose that the active runtime uses CPU execution only"):
             checker.validate(self.root)
 
     def test_requires_coreml_disabled_disclosure(self) -> None:
         path = self.root / "ios/README.md"
         path.write_text("CPU execution provider only.\n", encoding="utf-8")
-        with self.assertRaisesRegex(ValueError, "Core ML execution provider is not enabled"):
+        with self.assertRaisesRegex(ValueError, "README must not imply that weak-linking Core ML enables acceleration"):
             checker.validate(self.root)
 
     def test_rejects_missing_c_api_header_import(self) -> None:
