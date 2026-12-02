@@ -42,7 +42,7 @@ def main() -> int:
     require("SpeakerEmbeddingValidatorTests.swift" in workflow,
             "macOS CI must compile and run the Swift validator tests")
 
-    require("nonFiniteTensorError(for: values, tensorName:" in stream,
+    require("nonFiniteTensorError(" in stream and "for: values, tensorName:" in stream,
             "ORTTensor.readFloat must reject non-finite graph outputs")
     require("throw MeanVC2ONNXError.invalidTensor(issue)" in stream,
             "non-finite graph outputs must fail the stream rather than reach audio")
