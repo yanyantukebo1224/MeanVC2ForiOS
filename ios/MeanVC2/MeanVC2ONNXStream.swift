@@ -450,12 +450,18 @@ enum ORTTensor {
         }
         let count = data.count / MemoryLayout<Float>.size
         guard count > 0 else { return [] }
-        return data.withUnsafeBytes { bytes in
-            guard let base = bytes.baseAddress else { return [] }
+        let values = data.withUnsafeBytes { bytes in
+            guard let base = bytes.baseAddress else { return [Float]() }
             return Array(UnsafeBufferPointer(
                 start: base.assumingMemoryBound(to: Float.self),
                 count: count
             ))
         }
+        if let issue = MeanVC2SpeakerEmbeddingValidator.nonFiniteTensorError(
+            for: values, tensorName: "ONNX output"
+        ) {
+            throw MeanVC2ONNXError.invalidTensor(issue)
+        }
+        return values
     }
 }
