@@ -58,6 +58,38 @@ struct SpeakerEmbeddingValidatorTests {
             "negligible-energy vector should be rejected"
         )
 
+
+        check(
+            MeanVC2SpeakerEmbeddingValidator.nonFiniteTensorError(
+                for: [0.25, -0.5, 1.0], tensorName: "vocos.wav"
+            ) == nil,
+            "finite model output should be accepted"
+        )
+        check(
+            MeanVC2SpeakerEmbeddingValidator.nonFiniteTensorError(
+                for: [], tensorName: "empty"
+            ) == nil,
+            "empty intermediate tensor should remain representable"
+        )
+        check(
+            MeanVC2SpeakerEmbeddingValidator.nonFiniteTensorError(
+                for: [1.0, .nan, 2.0], tensorName: "asr.bn"
+            ) == "asr.bn contains a non-finite value at index 1",
+            "NaN output should report tensor and element index"
+        )
+        check(
+            MeanVC2SpeakerEmbeddingValidator.nonFiniteTensorError(
+                for: [.infinity], tensorName: "dit.u"
+            ) != nil,
+            "positive infinity should be rejected"
+        )
+        check(
+            MeanVC2SpeakerEmbeddingValidator.nonFiniteTensorError(
+                for: [-.infinity], tensorName: "vocos.wav"
+            ) != nil,
+            "negative infinity should be rejected"
+        )
+
         print("Speaker embedding validator tests passed (\(assertions) assertions)")
     }
 }
