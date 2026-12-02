@@ -27,4 +27,13 @@ enum MeanVC2SpeakerEmbeddingValidator {
         }
         return nil
     }
+    
+    /// Rejects non-finite values from any model output before it can enter
+    /// the next graph or the audio playback queue.
+    static func nonFiniteTensorError(for values: [Float], tensorName: String) -> String? {
+        guard let index = values.firstIndex(where: { !$0.isFinite }) else {
+            return nil
+        }
+        return "\(tensorName) contains a non-finite value at index \(index)"
+    }
 }
