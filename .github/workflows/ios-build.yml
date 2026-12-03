@@ -29,6 +29,8 @@ jobs:
         run: xcodebuild -version
       - name: Check pinned ONNX Runtime dependency provenance
         run: python3 ios/tools/check_ort_dependency.py && python3 ios/tools/test_ort_dependency.py
+      - name: Check deterministic diffusion-noise injection
+        run: python3 ios/tools/test_noise_injection.py
       - name: Install CocoaPods dependencies
         timeout-minutes: 15
         run: |
