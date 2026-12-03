@@ -227,7 +227,7 @@ final class MeanVC2ONNXStream: @unchecked Sendable {
 
     private func convertStep(condition: [Float]) throws -> [Float] {
         let frameCount = Self.chunkFrames + Self.lookaheadFrames
-        var x = gaussianNoise(count: frameCount * 80)
+        var x = try gaussianNoise(count: frameCount * 80)
         if let noiseCache {
             x.replaceSubrange(0..<(Self.lookaheadFrames * 80), with: noiseCache)
         }
@@ -383,10 +383,18 @@ final class MeanVC2ONNXStream: @unchecked Sendable {
         }
     }
 
-    private func gaussianNoise(count: Int) -> [Float] {
+    private func gaussianNoise(count: Int) throws -> [Float] {
         if let noiseProvider {
             let supplied = noiseProvider(count / 80)
-            if supplied.count == count { return supplied }
+            guard supplied.count == count else {
+                throw MeanVC2ONNXError.invalidTensor(
+                    "noise provider returned \\(supplied.count) values; expected \\(count)"
+                )
+            }
+            guard supplied.allSatisfy(\\.isFinite) else {
+                throw MeanVC2ONNXError.invalidTensor("noise provider returned non-finite values")
+            }
+            return supplied
         }
         var values = [Float](repeating: 0, count: count)
         var index = 0
