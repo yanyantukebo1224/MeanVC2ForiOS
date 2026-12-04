@@ -15,7 +15,7 @@ require("private func gaussianNoise(count: Int) throws -> [Float]" in SOURCE,
         "noise generation must be throwing")
 require("guard supplied.count == count else" in SOURCE,
         "injected noise must have the exact requested element count")
-require(r"supplied.allSatisfy\(\\.isFinite\)" in SOURCE,
+require("supplied.allSatisfy(\\.isFinite)" in SOURCE,
         "injected noise must reject NaN and infinity")
 require("return supplied" in SOURCE,
         "valid deterministic noise must be used verbatim")
